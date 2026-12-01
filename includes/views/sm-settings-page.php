@@ -24,6 +24,70 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</header>
 
 	<?php settings_errors(); ?>
+
+	<?php
+	$sm_queue_url = admin_url( 'admin.php?page=wc-status&tab=action-scheduler&status=pending&s=sm_deliver_order' );
+	$sm_log_url   = admin_url( 'admin.php?page=wc-status&tab=logs&source=sm' );
+	$sm_cards     = array(
+		array(
+			'tone'  => 'success',
+			'icon'  => 'yes-alt',
+			'value' => number_format_i18n( $delivery['delivered'] ),
+			'label' => __( 'Delivered', 'sheetmora' ),
+			/* translators: %s: number of deliveries today. */
+			'note'  => sprintf( __( '%s today', 'sheetmora' ), number_format_i18n( $delivery['today'] ) ),
+		),
+		array(
+			'tone'  => 'waiting',
+			'icon'  => 'clock',
+			'value' => number_format_i18n( $delivery['waiting'] ),
+			'label' => __( 'Waiting', 'sheetmora' ),
+			'note'  => $delivery['waiting'] ? __( 'In the queue now', 'sheetmora' ) : __( 'Queue is clear', 'sheetmora' ),
+			'link'  => $delivery['waiting'] ? $sm_queue_url : '',
+		),
+		array(
+			'tone'  => 'failed',
+			'icon'  => 'warning',
+			'value' => number_format_i18n( $delivery['failed'] ),
+			'label' => __( 'Failed', 'sheetmora' ),
+			/* translators: %s: number of failed deliveries today. */
+			'note'  => sprintf( __( '%s today, after 3 attempts', 'sheetmora' ), number_format_i18n( $delivery['today_failed'] ) ),
+			'link'  => $delivery['failed'] ? $sm_log_url : '',
+		),
+		array(
+			'tone'  => 'info',
+			'icon'  => 'update',
+			/* translators: %s: human readable time difference. */
+			'value' => $delivery['last'] ? sprintf( __( '%s ago', 'sheetmora' ), human_time_diff( $delivery['last'] ) ) : __( 'Never', 'sheetmora' ),
+			'label' => __( 'Last delivery', 'sheetmora' ),
+			'note'  => $delivery['last'] ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $delivery['last'] ) : __( 'Waiting for the first order', 'sheetmora' ),
+		),
+	);
+	?>
+	<section class="sm-delivery" aria-labelledby="sm-delivery-title">
+		<div class="sm-delivery-heading">
+			<h2 id="sm-delivery-title"><span class="dashicons dashicons-chart-bar" aria-hidden="true"></span><?php esc_html_e( 'Delivery status', 'sheetmora' ); ?></h2>
+		</div>
+		<div class="sm-delivery-grid">
+			<?php foreach ( $sm_cards as $sm_card ) : ?>
+			<div class="sm-delivery-card sm-tone-<?php echo esc_attr( $sm_card['tone'] ); ?>">
+				<span class="sm-delivery-icon dashicons dashicons-<?php echo esc_attr( $sm_card['icon'] ); ?>" aria-hidden="true"></span>
+				<div>
+					<span class="sm-delivery-label"><?php echo esc_html( $sm_card['label'] ); ?></span>
+					<strong><?php echo esc_html( $sm_card['value'] ); ?></strong>
+					<span class="sm-delivery-note">
+						<?php if ( ! empty( $sm_card['link'] ) ) : ?>
+						<a href="<?php echo esc_url( $sm_card['link'] ); ?>"><?php echo esc_html( $sm_card['note'] ); ?></a>
+						<?php else : ?>
+							<?php echo esc_html( $sm_card['note'] ); ?>
+						<?php endif; ?>
+					</span>
+				</div>
+			</div>
+			<?php endforeach; ?>
+		</div>
+	</section>
+
 	<?php if ( has_action( 'sm_navigation' ) ) : ?>
 		<?php do_action( 'sm_navigation' ); ?>
 	<?php else : ?>

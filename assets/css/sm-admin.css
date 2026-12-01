@@ -249,3 +249,30 @@
 @media (prefers-reduced-motion: no-preference) {
     .sm-settings-wrapper .button, .sm-pro-link, .sm-choice, .sm-field-item, .sm-workspace-nav a { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
 }
+
+/* Delivery status panel. */
+.sm-delivery { margin: 0 0 22px; }
+.sm-delivery-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+.sm-delivery-heading h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 650; color: var(--sm-ink); }
+.sm-delivery-heading h2 .dashicons { color: var(--sm-primary); }
+.sm-delivery-heading > span { font-size: 12px; color: var(--sm-muted); }
+.sm-delivery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sm-delivery-card { --tone: var(--sm-primary); --tone-soft: var(--sm-primary-soft); position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 13px; padding: 18px 18px 16px; background: #fff; border: 1px solid var(--sm-border); border-radius: 12px; }
+.sm-delivery-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--tone); }
+.sm-tone-success { --tone: #16a34a; --tone-soft: #f0fdf4; }
+.sm-tone-waiting { --tone: var(--sm-orange); --tone-soft: var(--sm-orange-soft); }
+.sm-tone-failed { --tone: var(--sm-danger); --tone-soft: var(--sm-danger-soft); }
+.sm-delivery-icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--tone-soft); color: var(--tone); font-size: 21px; }
+.sm-delivery-card > div { min-width: 0; }
+.sm-delivery-label { display: block; font-size: 12px; font-weight: 600; color: var(--sm-muted); text-transform: uppercase; letter-spacing: .4px; }
+.sm-delivery-card strong { display: block; margin-top: 3px; font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.4px; color: var(--sm-ink); overflow-wrap: anywhere; }
+.sm-delivery-note { display: block; margin-top: 4px; font-size: 12px; color: var(--sm-muted); }
+.sm-delivery-note a { color: var(--tone); font-weight: 600; text-decoration: none; }
+.sm-delivery-note a:hover, .sm-delivery-note a:focus { text-decoration: underline; }
+@media (max-width: 1100px) { .sm-delivery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+    .sm-delivery-grid { gap: 10px; }
+    .sm-delivery-card { padding: 14px 12px 12px; gap: 10px; }
+    .sm-delivery-icon { width: 32px; height: 32px; font-size: 17px; }
+    .sm-delivery-card strong { font-size: 19px; }
+}

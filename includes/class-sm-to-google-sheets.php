@@ -13,6 +13,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Provides the single-sheet integration and extension hooks. */
 class SM_To_Google_Sheets {
+	/**
+	 * Whether this request queued delivery work that should start right after the response.
+	 *
+	 * @var bool
+	 */
+	private $queued = false;
+
+	/**
+	 * Whether the current eligibility check or delivery belongs to a manual send from the Orders screen.
+	 *
+	 * @var bool
+	 */
+	private static $manual = false;
+
 	/** Register integration hooks. */
 	public function __construct() {
 		add_filter( 'plugin_action_links_' . plugin_basename( SM_FILE ), array( $this, 'plugin_action_links' ) );
@@ -21,7 +35,10 @@ class SM_To_Google_Sheets {
 		add_action( 'admin_enqueue_scripts', array( $this, 'sm_admin_scripts' ) );
 		add_action( 'wp_ajax_sm_generate_google_script', array( $this, 'sm_generate_google_script_ajax' ) );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'sm_send_order_to_sheets' ), 10, 4 );
-		add_action( 'sm_deliver_order', array( $this, 'deliver_order' ), 10, 3 );
+		add_action( 'sm_deliver_order', array( $this, 'deliver_order' ), 10, 4 );
+		add_action( 'shutdown', array( $this, 'kick_queue' ), 20 );
+		add_action( 'wp_ajax_sm_run_queue', array( $this, 'run_queue' ) );
+		add_action( 'wp_ajax_nopriv_sm_run_queue', array( $this, 'run_queue' ) );
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
 		do_action( 'sm_integration_ready', $this );
 	}
@@ -192,9 +209,10 @@ class SM_To_Google_Sheets {
 				continue;
 			}
 			foreach ( $terms as $term ) {
+				// WordPress stores term names HTML-escaped ("Oil &amp; Ghee"); sheets need plain text.
 				$categories[ $term->term_id ] = array(
 					'id'   => (int) $term->term_id,
-					'name' => $term->name,
+					'name' => html_entity_decode( $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 				);
 			}
 		}
@@ -272,6 +290,15 @@ class SM_To_Google_Sheets {
 	}
 
 	/**
+	 * Manual sends ignore status triggers but keep every other rule, such as categories.
+	 *
+	 * @return bool
+	 */
+	public static function is_manual_delivery() {
+		return self::$manual;
+	}
+
+	/**
 	 * Check current trigger settings, including when a queued job runs.
 	 *
 	 * @param \WC_Order $order Order.
@@ -282,7 +309,7 @@ class SM_To_Google_Sheets {
 			return false;
 		}
 		$selected = $this->sanitize_categories( get_option( 'sm_gs_product_categories', array() ) );
-		$eligible = in_array( $order->get_status(), $this->sanitize_statuses( get_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) ) ), true )
+		$eligible = ( self::$manual || in_array( $order->get_status(), $this->sanitize_statuses( get_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) ) ), true ) )
 			&& ( ! $selected || (bool) array_intersect( $selected, array_column( self::order_categories( $order ), 'id' ) ) );
 		return (bool) apply_filters( 'sm_order_is_eligible', $eligible, $order );
 	}
@@ -296,13 +323,49 @@ class SM_To_Google_Sheets {
 	 * @param \WC_Order $order Order.
 	 */
 	public function sm_send_order_to_sheets( $order_id, $old_status, $new_status, $order ) {
-		if ( $this->eligible( $order ) ) {
+		$this->queue_jobs( $order, false );
+	}
+
+	/**
+	 * Queue one order on demand, for example from a bulk action on the Orders screen.
+	 *
+	 * @param int  $order_id Order ID.
+	 * @param bool $manual Ignore status triggers and keep the other rules.
+	 * @return string[] Queued job identities; empty when no destination accepts the order.
+	 */
+	public function queue_order( $order_id, $manual = true ) {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $order_id ) ) : false;
+		return $order ? $this->queue_jobs( $order, (bool) $manual ) : array();
+	}
+
+	/**
+	 * Schedule one job per destination identity.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @param bool      $manual Manual send.
+	 * @return string[]
+	 */
+	private function queue_jobs( $order, $manual ) {
+		$previous     = self::$manual;
+		self::$manual = $manual;
+		try {
+			if ( ! $this->eligible( $order ) ) {
+				return array();
+			}
+			$queued  = array();
 			$targets = apply_filters( 'sm_order_job_targets', array( '' ), $order );
 			foreach ( array_unique( is_array( $targets ) ? array_filter( $targets, 'is_string' ) : array() ) as $target_id ) {
 				if ( '' === $target_id || preg_match( '/^[a-f0-9]{64}$/D', $target_id ) ) {
-					$this->schedule( array( absint( $order_id ), 0, $target_id ) );
+					$this->schedule( array( absint( $order->get_id() ), 0, $target_id, $manual ? 1 : 0 ) );
+					$queued[] = $target_id;
 				}
 			}
+			if ( $queued ) {
+				do_action( 'sm_order_queued', $order, $queued, $manual );
+			}
+			return $queued;
+		} finally {
+			self::$manual = $previous;
 		}
 	}
 
@@ -318,6 +381,68 @@ class SM_To_Google_Sheets {
 		} elseif ( ! wp_next_scheduled( 'sm_deliver_order', $args ) ) {
 			wp_schedule_single_event( time() + $delay, 'sm_deliver_order', $args );
 		}
+		if ( 0 === $delay ) {
+			$this->queued = true;
+		}
+	}
+
+	/**
+	 * Signature for a short-lived queue trigger, so outsiders cannot start queue runs at will.
+	 *
+	 * @param int $time Unix time the trigger was created.
+	 * @return string
+	 */
+	private static function kick_signature( $time ) {
+		return hash_hmac( 'sha256', 'sm_run_queue|' . (int) $time, wp_salt( 'nonce' ) );
+	}
+
+	/**
+	 * Start queued deliveries right after checkout with a non-blocking loopback request.
+	 *
+	 * The customer's response is never held for Google: the loopback request returns immediately,
+	 * and WP-Cron remains the fallback if the host blocks loopback requests.
+	 */
+	public function kick_queue() {
+		if ( ! $this->queued || wp_doing_cron() || ! apply_filters( 'sm_instant_delivery', true ) ) {
+			return;
+		}
+		$this->queued = false;
+		if ( ! function_exists( 'as_schedule_single_action' ) ) {
+			if ( ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) && function_exists( 'spawn_cron' ) ) {
+				spawn_cron();
+			}
+			return;
+		}
+		$time = time();
+		wp_remote_post(
+			admin_url( 'admin-ajax.php' ),
+			array(
+				'timeout'   => 0.01,
+				'blocking'  => false,
+				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
+				'body'      => array(
+					'action' => 'sm_run_queue',
+					'time'   => $time,
+					'sig'    => self::kick_signature( $time ),
+				),
+			)
+		);
+	}
+
+	/** Run the Action Scheduler queue for a valid, recent trigger from kick_queue(). */
+	public function run_queue() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Authenticated by a time-limited HMAC; nonces depend on the customer's changing login state.
+		$time = isset( $_POST['time'] ) ? absint( $_POST['time'] ) : 0;
+		$sig  = isset( $_POST['sig'] ) ? sanitize_text_field( wp_unslash( $_POST['sig'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		if ( ! $time || abs( time() - $time ) > 120 || ! hash_equals( self::kick_signature( $time ), $sig ) ) {
+			wp_die( '', '', array( 'response' => 403 ) );
+		}
+		ignore_user_abort( true );
+		if ( class_exists( 'ActionScheduler' ) && ! \ActionScheduler::runner()->has_maximum_concurrent_batches() ) {
+			do_action( 'action_scheduler_run_queue', 'SheetMora' );
+		}
+		wp_die( '', '', array( 'response' => 200 ) );
 	}
 
 	/**
@@ -326,12 +451,31 @@ class SM_To_Google_Sheets {
 	 * @param int    $order_id Order ID.
 	 * @param int    $attempt Retry number.
 	 * @param string $target_id Hash of one failed destination, or empty for all destinations.
+	 * @param int    $manual 1 when the order was sent manually from the Orders screen.
 	 */
-	public function deliver_order( $order_id, $attempt = 0, $target_id = '' ) {
+	public function deliver_order( $order_id, $attempt = 0, $target_id = '', $manual = 0 ) {
+		$previous     = self::$manual;
+		self::$manual = (bool) $manual;
+		try {
+			$this->deliver_now( absint( $order_id ), absint( $attempt ), (string) $target_id );
+		} finally {
+			self::$manual = $previous;
+		}
+	}
+
+	/**
+	 * Deliver one job inside its manual or automatic context.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param int    $attempt Retry number.
+	 * @param string $target_id Destination identity.
+	 */
+	private function deliver_now( $order_id, $attempt, $target_id ) {
 		if ( ! function_exists( 'wc_get_order' ) ) {
 			return;
 		}
-		$order = wc_get_order( absint( $order_id ) );
+		$manual = self::$manual ? 1 : 0;
+		$order  = wc_get_order( $order_id );
 		if ( ! $this->eligible( $order ) ) {
 			return;
 		}
@@ -362,8 +506,10 @@ class SM_To_Google_Sheets {
 				} catch ( \Throwable $error ) {
 					$delivered = false;
 				}
+				self::record_delivery( true === $delivered, true === $delivered || $attempt >= 2 );
+				do_action( 'sm_delivery_result', $order, $id, true === $delivered, true === $delivered || $attempt >= 2 );
 				if ( true !== $delivered && $attempt < 2 ) {
-					$this->schedule( array( absint( $order_id ), $attempt + 1, $id ), 60 * ( $attempt + 1 ) );
+					$this->schedule( array( $order_id, $attempt + 1, $id, $manual ), 60 * ( $attempt + 1 ) );
 				} elseif ( true !== $delivered && function_exists( 'wc_get_logger' ) ) {
 					wc_get_logger()->error(
 						'An extension could not deliver this order after three attempts. Check its connection settings.',
@@ -406,8 +552,10 @@ class SM_To_Google_Sheets {
 				$result = json_decode( wp_remote_retrieve_body( $response ), true );
 				$ok     = is_array( $result ) && 'success' === ( $result['status'] ?? '' );
 			}
+			self::record_delivery( $ok, $ok || $attempt >= 2 );
+			do_action( 'sm_delivery_result', $order, $id, $ok, $ok || $attempt >= 2 );
 			if ( ! $ok && $attempt < 2 ) {
-				$this->schedule( array( absint( $order_id ), $attempt + 1, $id ), 60 * ( $attempt + 1 ) );
+				$this->schedule( array( $order_id, $attempt + 1, $id, $manual ), 60 * ( $attempt + 1 ) );
 			} elseif ( ! $ok && function_exists( 'wc_get_logger' ) ) {
 				wc_get_logger()->error(
 					'Order delivery failed after three attempts. Check the deployment, authentication and sheet headers.',
@@ -419,6 +567,94 @@ class SM_To_Google_Sheets {
 				);
 			}
 		}
+	}
+
+	/**
+	 * Count one finished delivery attempt; retries are counted only once they finally fail.
+	 *
+	 * @param bool $ok Delivered.
+	 * @param bool $final No further retry.
+	 */
+	private static function record_delivery( $ok, $final ) {
+		if ( ! $ok && ! $final ) {
+			return;
+		}
+		$stats = self::raw_stats();
+		$today = wp_date( 'Y-m-d' );
+		if ( $stats['day'] !== $today ) {
+			$stats['day']          = $today;
+			$stats['today']        = 0;
+			$stats['today_failed'] = 0;
+		}
+		if ( $ok ) {
+			++$stats['delivered'];
+			++$stats['today'];
+			$stats['last'] = time();
+		} else {
+			++$stats['failed'];
+			++$stats['today_failed'];
+			$stats['last_failed'] = time();
+		}
+		update_option( 'sm_delivery_stats', $stats, false );
+	}
+
+	/**
+	 * Stored counters with defaults.
+	 *
+	 * @return array
+	 */
+	private static function raw_stats() {
+		$stats = get_option( 'sm_delivery_stats', array() );
+		return array_merge(
+			array(
+				'delivered'    => 0,
+				'failed'       => 0,
+				'day'          => '',
+				'today'        => 0,
+				'today_failed' => 0,
+				'last'         => 0,
+				'last_failed'  => 0,
+			),
+			is_array( $stats ) ? $stats : array()
+		);
+	}
+
+	/**
+	 * Delivery numbers for the settings page.
+	 *
+	 * @return array
+	 */
+	public function delivery_stats() {
+		$stats = self::raw_stats();
+		if ( wp_date( 'Y-m-d' ) !== $stats['day'] ) {
+			$stats['today']        = 0;
+			$stats['today_failed'] = 0;
+		}
+		$waiting = 0;
+		$sending = 0;
+		if ( class_exists( '\ActionScheduler' ) && class_exists( '\ActionScheduler_Store' ) ) {
+			$store   = \ActionScheduler::store();
+			$waiting = (int) $store->query_actions(
+				array(
+					'hook'   => 'sm_deliver_order',
+					'status' => \ActionScheduler_Store::STATUS_PENDING,
+				),
+				'count'
+			);
+			$sending = (int) $store->query_actions(
+				array(
+					'hook'   => 'sm_deliver_order',
+					'status' => \ActionScheduler_Store::STATUS_RUNNING,
+				),
+				'count'
+			);
+		} else {
+			foreach ( (array) _get_cron_array() as $events ) {
+				$waiting += isset( $events['sm_deliver_order'] ) ? count( $events['sm_deliver_order'] ) : 0;
+			}
+		}
+		$stats['waiting'] = $waiting + $sending;
+		return $stats;
 	}
 
 	/** Display a dependency notice without calling unavailable WooCommerce APIs. */
@@ -639,6 +875,7 @@ class SM_To_Google_Sheets {
 				),
 			)
 		);
+		$delivery        = $this->delivery_stats();
 		require SM_PATH . 'includes/views/sm-settings-page.php';
 	}
 }
