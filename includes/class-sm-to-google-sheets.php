@@ -2,17 +2,17 @@
 /**
  * WooCommerce order delivery and administration.
  *
- * @package SM
+ * @package SheetMora
  */
 
-namespace SM;
+namespace SheetMora;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /** Provides the single-sheet integration and extension hooks. */
-class SM_To_Google_Sheets {
+class Sheetmora_To_Google_Sheets {
 	/**
 	 * Whether this request queued delivery work that should start right after the response.
 	 *
@@ -29,18 +29,18 @@ class SM_To_Google_Sheets {
 
 	/** Register integration hooks. */
 	public function __construct() {
-		add_filter( 'plugin_action_links_' . plugin_basename( SM_FILE ), array( $this, 'plugin_action_links' ) );
-		add_action( 'admin_menu', array( $this, 'sm_add_admin_menu' ) );
-		add_action( 'admin_init', array( $this, 'sm_settings_init' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'sm_admin_scripts' ) );
-		add_action( 'wp_ajax_sm_generate_google_script', array( $this, 'sm_generate_google_script_ajax' ) );
-		add_action( 'woocommerce_order_status_changed', array( $this, 'sm_send_order_to_sheets' ), 10, 4 );
-		add_action( 'sm_deliver_order', array( $this, 'deliver_order' ), 10, 4 );
+		add_filter( 'plugin_action_links_' . plugin_basename( SHEETMORA_FILE ), array( $this, 'plugin_action_links' ) );
+		add_action( 'admin_menu', array( $this, 'sheetmora_add_admin_menu' ) );
+		add_action( 'admin_init', array( $this, 'sheetmora_settings_init' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'sheetmora_admin_scripts' ) );
+		add_action( 'wp_ajax_sm_generate_google_script', array( $this, 'sheetmora_generate_google_script_ajax' ) );
+		add_action( 'woocommerce_order_status_changed', array( $this, 'sheetmora_send_order_to_sheets' ), 10, 4 );
+		add_action( 'sheetmora_deliver_order', array( $this, 'deliver_order' ), 10, 4 );
 		add_action( 'shutdown', array( $this, 'kick_queue' ), 20 );
 		add_action( 'wp_ajax_sm_run_queue', array( $this, 'run_queue' ) );
 		add_action( 'wp_ajax_nopriv_sm_run_queue', array( $this, 'run_queue' ) );
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
-		do_action( 'sm_integration_ready', $this );
+		do_action( 'sheetmora_integration_ready', $this );
 	}
 
 	/**
@@ -58,9 +58,9 @@ class SM_To_Google_Sheets {
 
 	/** Set defaults only when an option does not yet exist. */
 	public static function activate() {
-		add_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) );
-		add_option( 'sm_gs_product_categories', array() );
-		add_option( 'sm_gs_script_url', '' );
+		add_option( 'sheetmora_gs_order_statuses', array( 'processing', 'completed' ) );
+		add_option( 'sheetmora_gs_product_categories', array() );
+		add_option( 'sheetmora_gs_script_url', '' );
 		self::get_secret();
 	}
 
@@ -70,15 +70,15 @@ class SM_To_Google_Sheets {
 	 * @return string
 	 */
 	public static function get_secret() {
-		$secret = get_option( 'sm_gs_shared_secret', '' );
+		$secret = get_option( 'sheetmora_gs_shared_secret', '' );
 		if ( ! is_string( $secret ) || strlen( $secret ) < 32 ) {
 			$secret = wp_generate_password( 64, false, false );
-			if ( ! add_option( 'sm_gs_shared_secret', $secret, '', false ) ) {
-				$stored = get_option( 'sm_gs_shared_secret', '' );
+			if ( ! add_option( 'sheetmora_gs_shared_secret', $secret, '', false ) ) {
+				$stored = get_option( 'sheetmora_gs_shared_secret', '' );
 				if ( is_string( $stored ) && strlen( $stored ) >= 32 ) {
 					return $stored;
 				}
-				update_option( 'sm_gs_shared_secret', $secret, false );
+				update_option( 'sheetmora_gs_shared_secret', $secret, false );
 			}
 		}
 		return $secret;
@@ -116,7 +116,7 @@ class SM_To_Google_Sheets {
 				'required' => in_array( $key, $required, true ),
 			);
 		}
-		return apply_filters( 'sm_available_fields', $fields );
+		return apply_filters( 'sheetmora_available_fields', $fields );
 	}
 
 	/**
@@ -189,8 +189,8 @@ class SM_To_Google_Sheets {
 	public function sanitize_script_url( $input ) {
 		$url = self::validate_script_url( $input );
 		if ( ! empty( $input ) && ! $url ) {
-			add_settings_error( 'sm_gs_script_url', 'sm_invalid_url', __( 'Use an HTTPS Google Apps Script deployment URL ending in /exec.', 'sheetmora' ) );
-			return self::validate_script_url( get_option( 'sm_gs_script_url', '' ) );
+			add_settings_error( 'sheetmora_gs_script_url', 'sheetmora_invalid_url', __( 'Use an HTTPS Google Apps Script deployment URL ending in /exec.', 'sheetmora' ) );
+			return self::validate_script_url( get_option( 'sheetmora_gs_script_url', '' ) );
 		}
 		return $url;
 	}
@@ -285,7 +285,7 @@ class SM_To_Google_Sheets {
 			case 'total_discount':
 				return html_entity_decode( get_woocommerce_currency_symbol( $order->get_currency() ), ENT_QUOTES, 'UTF-8' ) . $order->get_discount_total();
 			default:
-				return apply_filters( 'sm_field_value', null, $key, $order );
+				return apply_filters( 'sheetmora_field_value', null, $key, $order );
 		}
 	}
 
@@ -308,10 +308,10 @@ class SM_To_Google_Sheets {
 		if ( ! $order ) {
 			return false;
 		}
-		$selected = $this->sanitize_categories( get_option( 'sm_gs_product_categories', array() ) );
-		$eligible = ( self::$manual || in_array( $order->get_status(), $this->sanitize_statuses( get_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) ) ), true ) )
+		$selected = $this->sanitize_categories( get_option( 'sheetmora_gs_product_categories', array() ) );
+		$eligible = ( self::$manual || in_array( $order->get_status(), $this->sanitize_statuses( get_option( 'sheetmora_gs_order_statuses', array( 'processing', 'completed' ) ) ), true ) )
 			&& ( ! $selected || (bool) array_intersect( $selected, array_column( self::order_categories( $order ), 'id' ) ) );
-		return (bool) apply_filters( 'sm_order_is_eligible', $eligible, $order );
+		return (bool) apply_filters( 'sheetmora_order_is_eligible', $eligible, $order );
 	}
 
 	/**
@@ -322,7 +322,7 @@ class SM_To_Google_Sheets {
 	 * @param string    $new_status New status.
 	 * @param \WC_Order $order Order.
 	 */
-	public function sm_send_order_to_sheets( $order_id, $old_status, $new_status, $order ) {
+	public function sheetmora_send_order_to_sheets( $order_id, $old_status, $new_status, $order ) {
 		$this->queue_jobs( $order, false );
 	}
 
@@ -353,7 +353,7 @@ class SM_To_Google_Sheets {
 				return array();
 			}
 			$queued  = array();
-			$targets = apply_filters( 'sm_order_job_targets', array( '' ), $order );
+			$targets = apply_filters( 'sheetmora_order_job_targets', array( '' ), $order );
 			foreach ( array_unique( is_array( $targets ) ? array_filter( $targets, 'is_string' ) : array() ) as $target_id ) {
 				if ( '' === $target_id || preg_match( '/^[a-f0-9]{64}$/D', $target_id ) ) {
 					$this->schedule( array( absint( $order->get_id() ), 0, $target_id, $manual ? 1 : 0 ) );
@@ -361,7 +361,7 @@ class SM_To_Google_Sheets {
 				}
 			}
 			if ( $queued ) {
-				do_action( 'sm_order_queued', $order, $queued, $manual );
+				do_action( 'sheetmora_order_queued', $order, $queued, $manual );
 			}
 			return $queued;
 		} finally {
@@ -377,9 +377,9 @@ class SM_To_Google_Sheets {
 	 */
 	private function schedule( $args, $delay = 0 ) {
 		if ( function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + $delay, 'sm_deliver_order', $args, 'sm', true );
-		} elseif ( ! wp_next_scheduled( 'sm_deliver_order', $args ) ) {
-			wp_schedule_single_event( time() + $delay, 'sm_deliver_order', $args );
+			as_schedule_single_action( time() + $delay, 'sheetmora_deliver_order', $args, 'sheetmora', true );
+		} elseif ( ! wp_next_scheduled( 'sheetmora_deliver_order', $args ) ) {
+			wp_schedule_single_event( time() + $delay, 'sheetmora_deliver_order', $args );
 		}
 		if ( 0 === $delay ) {
 			$this->queued = true;
@@ -393,7 +393,7 @@ class SM_To_Google_Sheets {
 	 * @return string
 	 */
 	private static function kick_signature( $time ) {
-		return hash_hmac( 'sha256', 'sm_run_queue|' . (int) $time, wp_salt( 'nonce' ) );
+		return hash_hmac( 'sha256', 'sheetmora_run_queue|' . (int) $time, wp_salt( 'nonce' ) );
 	}
 
 	/**
@@ -403,7 +403,7 @@ class SM_To_Google_Sheets {
 	 * and WP-Cron remains the fallback if the host blocks loopback requests.
 	 */
 	public function kick_queue() {
-		if ( ! $this->queued || wp_doing_cron() || ! apply_filters( 'sm_instant_delivery', true ) ) {
+		if ( ! $this->queued || wp_doing_cron() || ! apply_filters( 'sheetmora_instant_delivery', true ) ) {
 			return;
 		}
 		$this->queued = false;
@@ -421,7 +421,7 @@ class SM_To_Google_Sheets {
 				'blocking'  => false,
 				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
 				'body'      => array(
-					'action' => 'sm_run_queue',
+					'action' => 'sheetmora_run_queue',
 					'time'   => $time,
 					'sig'    => self::kick_signature( $time ),
 				),
@@ -480,18 +480,18 @@ class SM_To_Google_Sheets {
 			return;
 		}
 		$data = array();
-		foreach ( $this->sanitize_fields( get_option( 'sm_gs_selected_fields', array_keys( $this->get_fields() ) ) ) as $key ) {
+		foreach ( $this->sanitize_fields( get_option( 'sheetmora_gs_selected_fields', array_keys( $this->get_fields() ) ) ) as $key ) {
 			$data[ $key ] = $this->field_value( $key, $order );
 		}
-		$data    = apply_filters( 'sm_order_data', $data, $order );
-		$url     = self::validate_script_url( get_option( 'sm_gs_script_url', '' ) );
+		$data    = apply_filters( 'sheetmora_order_data', $data, $order );
+		$url     = self::validate_script_url( get_option( 'sheetmora_gs_script_url', '' ) );
 		$targets = $url ? array(
 			array(
 				'url'      => $url,
 				'receiver' => true,
 			),
 		) : array();
-		$targets = apply_filters( 'sm_delivery_targets', $targets, $order );
+		$targets = apply_filters( 'sheetmora_delivery_targets', $targets, $order );
 		$seen    = array();
 		foreach ( $targets as $target ) {
 			// Installed extensions can supply a transport without placing its implementation here.
@@ -507,14 +507,14 @@ class SM_To_Google_Sheets {
 					$delivered = false;
 				}
 				self::record_delivery( true === $delivered, true === $delivered || $attempt >= 2 );
-				do_action( 'sm_delivery_result', $order, $id, true === $delivered, true === $delivered || $attempt >= 2 );
+				do_action( 'sheetmora_delivery_result', $order, $id, true === $delivered, true === $delivered || $attempt >= 2 );
 				if ( true !== $delivered && $attempt < 2 ) {
 					$this->schedule( array( $order_id, $attempt + 1, $id, $manual ), 60 * ( $attempt + 1 ) );
 				} elseif ( true !== $delivered && function_exists( 'wc_get_logger' ) ) {
 					wc_get_logger()->error(
 						'An extension could not deliver this order after three attempts. Check its connection settings.',
 						array(
-							'source'   => 'sm',
+							'source'   => 'sheetmora',
 							'order_id' => absint( $order_id ),
 						)
 					);
@@ -553,14 +553,14 @@ class SM_To_Google_Sheets {
 				$ok     = is_array( $result ) && 'success' === ( $result['status'] ?? '' );
 			}
 			self::record_delivery( $ok, $ok || $attempt >= 2 );
-			do_action( 'sm_delivery_result', $order, $id, $ok, $ok || $attempt >= 2 );
+			do_action( 'sheetmora_delivery_result', $order, $id, $ok, $ok || $attempt >= 2 );
 			if ( ! $ok && $attempt < 2 ) {
 				$this->schedule( array( $order_id, $attempt + 1, $id, $manual ), 60 * ( $attempt + 1 ) );
 			} elseif ( ! $ok && function_exists( 'wc_get_logger' ) ) {
 				wc_get_logger()->error(
 					'Order delivery failed after three attempts. Check the deployment, authentication and sheet headers.',
 					array(
-						'source'      => 'sm',
+						'source'      => 'sheetmora',
 						'order_id'    => absint( $order_id ),
 						'http_status' => $code,
 					)
@@ -595,7 +595,7 @@ class SM_To_Google_Sheets {
 			++$stats['today_failed'];
 			$stats['last_failed'] = time();
 		}
-		update_option( 'sm_delivery_stats', $stats, false );
+		update_option( 'sheetmora_delivery_stats', $stats, false );
 	}
 
 	/**
@@ -604,7 +604,7 @@ class SM_To_Google_Sheets {
 	 * @return array
 	 */
 	private static function raw_stats() {
-		$stats = get_option( 'sm_delivery_stats', array() );
+		$stats = get_option( 'sheetmora_delivery_stats', array() );
 		return array_merge(
 			array(
 				'delivered'    => 0,
@@ -636,21 +636,21 @@ class SM_To_Google_Sheets {
 			$store   = \ActionScheduler::store();
 			$waiting = (int) $store->query_actions(
 				array(
-					'hook'   => 'sm_deliver_order',
+					'hook'   => 'sheetmora_deliver_order',
 					'status' => \ActionScheduler_Store::STATUS_PENDING,
 				),
 				'count'
 			);
 			$sending = (int) $store->query_actions(
 				array(
-					'hook'   => 'sm_deliver_order',
+					'hook'   => 'sheetmora_deliver_order',
 					'status' => \ActionScheduler_Store::STATUS_RUNNING,
 				),
 				'count'
 			);
 		} else {
 			foreach ( (array) _get_cron_array() as $events ) {
-				$waiting += isset( $events['sm_deliver_order'] ) ? count( $events['sm_deliver_order'] ) : 0;
+				$waiting += isset( $events['sheetmora_deliver_order'] ) ? count( $events['sheetmora_deliver_order'] ) : 0;
 			}
 		}
 		$stats['waiting'] = $waiting + $sending;
@@ -665,8 +665,8 @@ class SM_To_Google_Sheets {
 	}
 
 	/** Register the settings menu. */
-	public function sm_add_admin_menu() {
-		add_menu_page( __( 'SheetMora', 'sheetmora' ), __( 'SheetMora', 'sheetmora' ), 'manage_options', 'sheetmora', array( $this, 'sm_settings_page' ), 'dashicons-media-spreadsheet' );
+	public function sheetmora_add_admin_menu() {
+		add_menu_page( __( 'SheetMora', 'sheetmora' ), __( 'SheetMora', 'sheetmora' ), 'manage_options', 'sheetmora', array( $this, 'sheetmora_settings_page' ), 'dashicons-media-spreadsheet' );
 	}
 
 	/**
@@ -674,18 +674,18 @@ class SM_To_Google_Sheets {
 	 *
 	 * @param string $hook Screen hook.
 	 */
-	public function sm_admin_scripts( $hook ) {
+	public function sheetmora_admin_scripts( $hook ) {
 		if ( 'toplevel_page_sheetmora' !== $hook ) {
 			return;
 		}
-		wp_enqueue_style( 'sm-admin', SM_URL . 'assets/css/sm-admin.css', array( 'dashicons' ), SM_VERSION . '.' . filemtime( SM_PATH . 'assets/css/sm-admin.css' ) );
-		wp_enqueue_script( 'sm-admin', SM_URL . 'assets/js/sm-admin.js', array( 'jquery' ), SM_VERSION . '.' . filemtime( SM_PATH . 'assets/js/sm-admin.js' ), true );
+		wp_enqueue_style( 'sheetmora-admin', SHEETMORA_URL . 'assets/css/sm-admin.css', array( 'dashicons' ), SHEETMORA_VERSION . '.' . filemtime( SHEETMORA_PATH . 'assets/css/sm-admin.css' ) );
+		wp_enqueue_script( 'sheetmora-admin', SHEETMORA_URL . 'assets/js/sm-admin.js', array( 'jquery' ), SHEETMORA_VERSION . '.' . filemtime( SHEETMORA_PATH . 'assets/js/sm-admin.js' ), true );
 		wp_localize_script(
-			'sm-admin',
-			'sm_gs',
+			'sheetmora-admin',
+			'sheetmora_gs',
 			array(
 				'ajax_url'   => admin_url( 'admin-ajax.php' ),
-				'nonce'      => wp_create_nonce( 'sm_generate_script_nonce' ),
+				'nonce'      => wp_create_nonce( 'sheetmora_generate_script_nonce' ),
 				'generating' => __( 'Generating…', 'sheetmora' ),
 				'error'      => __( 'Could not generate the script. Save settings and try again.', 'sheetmora' ),
 			)
@@ -693,40 +693,40 @@ class SM_To_Google_Sheets {
 	}
 
 	/** Register only implemented settings through the Settings API. */
-	public function sm_settings_init() {
+	public function sheetmora_settings_init() {
 		register_setting(
-			'sm_gs_settings',
-			'sm_gs_order_statuses',
+			'sheetmora_gs_settings',
+			'sheetmora_gs_order_statuses',
 			array(
 				'sanitize_callback' => array( $this, 'sanitize_statuses' ),
 				'default'           => array( 'processing', 'completed' ),
 			)
 		);
 		register_setting(
-			'sm_gs_settings',
-			'sm_gs_product_categories',
+			'sheetmora_gs_settings',
+			'sheetmora_gs_product_categories',
 			array(
 				'sanitize_callback' => array( $this, 'sanitize_categories' ),
 				'default'           => array(),
 			)
 		);
 		register_setting(
-			'sm_gs_settings',
-			'sm_gs_selected_fields',
+			'sheetmora_gs_settings',
+			'sheetmora_gs_selected_fields',
 			array(
 				'sanitize_callback' => array( $this, 'sanitize_fields' ),
 				'default'           => array_keys( $this->get_fields() ),
 			)
 		);
 		register_setting(
-			'sm_gs_settings',
-			'sm_gs_script_url',
+			'sheetmora_gs_settings',
+			'sheetmora_gs_script_url',
 			array(
 				'sanitize_callback' => array( $this, 'sanitize_script_url' ),
 				'default'           => '',
 			)
 		);
-		add_settings_section( 'sm_gs_section', '', '__return_false', 'sm_gs_settings' );
+		add_settings_section( 'sheetmora_gs_section', '', '__return_false', 'sheetmora_gs_settings' );
 		$fields = array(
 			'order_statuses'     => __( 'Trigger Order Statuses', 'sheetmora' ),
 			'product_categories' => __( 'Product Categories Filter', 'sheetmora' ),
@@ -735,41 +735,41 @@ class SM_To_Google_Sheets {
 			'script_url'         => __( 'Google Apps Script URL', 'sheetmora' ),
 		);
 		foreach ( $fields as $key => $label ) {
-			add_settings_field( 'sm_gs_' . $key, $label, array( $this, 'sm_' . $key . '_render' ), 'sm_gs_settings', 'sm_gs_section' );
+			add_settings_field( 'sheetmora_gs_' . $key, $label, array( $this, 'sheetmora_' . $key . '_render' ), 'sheetmora_gs_settings', 'sheetmora_gs_section' );
 		}
-		do_action( 'sm_register_settings', $this );
+		do_action( 'sheetmora_register_settings', $this );
 	}
 
 	/** Render status checkboxes. */
-	public function sm_order_statuses_render() {
-		$selected = $this->sanitize_statuses( get_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) ) );
+	public function sheetmora_order_statuses_render() {
+		$selected = $this->sanitize_statuses( get_option( 'sheetmora_gs_order_statuses', array( 'processing', 'completed' ) ) );
 		echo '<p class="description sm-field-intro">' . esc_html__( 'Send an order when it moves into one of these statuses.', 'sheetmora' ) . '</p><div class="sm-choices">';
-		echo '<input type="hidden" name="sm_gs_order_statuses[]" value="">';
+		echo '<input type="hidden" name="sheetmora_gs_order_statuses[]" value="">';
 		if ( ! function_exists( 'wc_get_order_statuses' ) ) {
 			echo '</div>';
 			return;
 		}
 		foreach ( wc_get_order_statuses() as $key => $label ) {
 			$key = substr( $key, 3 );
-			echo '<label class="sm-choice"><input type="checkbox" name="sm_gs_order_statuses[]" value="' . esc_attr( $key ) . '" ' . checked( in_array( $key, $selected, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+			echo '<label class="sm-choice"><input type="checkbox" name="sheetmora_gs_order_statuses[]" value="' . esc_attr( $key ) . '" ' . checked( in_array( $key, $selected, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
 		}
 		echo '</div>';
 	}
 
 	/** Render category filters with safe handling for unavailable taxonomies. */
-	public function sm_product_categories_render() {
-		$selected = $this->sanitize_categories( get_option( 'sm_gs_product_categories', array() ) );
+	public function sheetmora_product_categories_render() {
+		$selected = $this->sanitize_categories( get_option( 'sheetmora_gs_product_categories', array() ) );
 		$terms    = get_terms(
 			array(
 				'taxonomy'   => 'product_cat',
 				'hide_empty' => false,
 			)
 		);
-		echo '<input type="hidden" name="sm_gs_product_categories[]" value="">';
+		echo '<input type="hidden" name="sheetmora_gs_product_categories[]" value="">';
 		if ( ! is_wp_error( $terms ) ) {
 			echo '<div class="sm-category-list">';
 			foreach ( $terms as $term ) {
-				echo '<label class="sm-choice"><input type="checkbox" name="sm_gs_product_categories[]" value="' . esc_attr( $term->term_id ) . '" ' . checked( in_array( (int) $term->term_id, $selected, true ), true, false ) . '> ' . esc_html( $term->name ) . '</label>';
+				echo '<label class="sm-choice"><input type="checkbox" name="sheetmora_gs_product_categories[]" value="' . esc_attr( $term->term_id ) . '" ' . checked( in_array( (int) $term->term_id, $selected, true ), true, false ) . '> ' . esc_html( $term->name ) . '</label>';
 			}
 			if ( ! $terms ) {
 				echo '<p class="description">' . esc_html__( 'No product categories yet. All orders are included until you select a category.', 'sheetmora' ) . '</p>';
@@ -780,17 +780,17 @@ class SM_To_Google_Sheets {
 	}
 
 	/** Render the working single-sheet mode or delegate to an installed extension. */
-	public function sm_sheet_mode_render() {
-		if ( has_action( 'sm_render_sheet_mode' ) ) {
-			do_action( 'sm_render_sheet_mode' );
+	public function sheetmora_sheet_mode_render() {
+		if ( has_action( 'sheetmora_render_sheet_mode' ) ) {
+			do_action( 'sheetmora_render_sheet_mode' );
 			return;
 		}
 		echo '<div class="sm-single-mode"><span class="sm-mode-icon dashicons dashicons-media-spreadsheet" aria-hidden="true"></span><div><div class="sm-mode-title"><strong>' . esc_html__( 'Single Sheet', 'sheetmora' ) . '</strong><span class="sm-badge sm-badge-ready">' . esc_html__( 'Included in Free', 'sheetmora' ) . '</span></div><p class="description">' . esc_html__( 'All matching orders go to one WooCommerce Orders tab. Existing Order IDs are updated automatically.', 'sheetmora' ) . '</p></div></div>';
 	}
 
 	/** Render selectable implemented fields without disabled premium controls. */
-	public function sm_selected_fields_render() {
-		$selected = $this->sanitize_fields( get_option( 'sm_gs_selected_fields', array_keys( $this->get_fields() ) ) );
+	public function sheetmora_selected_fields_render() {
+		$selected = $this->sanitize_fields( get_option( 'sheetmora_gs_selected_fields', array_keys( $this->get_fields() ) ) );
 		$icons    = array(
 			'order_id'                   => 'cart',
 			'order_amount_with_currency' => 'money-alt',
@@ -813,10 +813,10 @@ class SM_To_Google_Sheets {
 		foreach ( $this->get_fields() as $key => $info ) {
 			$required = ! empty( $info['required'] );
 			$icon     = $icons[ $key ] ?? 'editor-table';
-			echo '<div class="sm-field-item"><label><input type="checkbox" name="sm_gs_selected_fields[]" value="' . esc_attr( $key ) . '" ' . checked( in_array( $key, $selected, true ), true, false ) . ' ' . disabled( $required, true, false ) . '><span class="dashicons dashicons-' . esc_attr( $icon ) . '" aria-hidden="true"></span><span class="sm-field-name">' . esc_html( $info['label'] ) . '</span>';
+			echo '<div class="sm-field-item"><label><input type="checkbox" name="sheetmora_gs_selected_fields[]" value="' . esc_attr( $key ) . '" ' . checked( in_array( $key, $selected, true ), true, false ) . ' ' . disabled( $required, true, false ) . '><span class="dashicons dashicons-' . esc_attr( $icon ) . '" aria-hidden="true"></span><span class="sm-field-name">' . esc_html( $info['label'] ) . '</span>';
 			if ( $required ) {
 				echo ' <span class="sm-required-badge">' . esc_html__( 'Required', 'sheetmora' ) . '</span>';
-				echo '<input type="hidden" name="sm_gs_selected_fields[]" value="' . esc_attr( $key ) . '">';
+				echo '<input type="hidden" name="sheetmora_gs_selected_fields[]" value="' . esc_attr( $key ) . '">';
 			}
 			echo '</label></div>';
 		}
@@ -824,37 +824,37 @@ class SM_To_Google_Sheets {
 	}
 
 	/** Render the single destination or delegate to an extension. */
-	public function sm_script_url_render() {
-		if ( has_action( 'sm_render_script_urls' ) ) {
-			do_action( 'sm_render_script_urls' );
+	public function sheetmora_script_url_render() {
+		if ( has_action( 'sheetmora_render_script_urls' ) ) {
+			do_action( 'sheetmora_render_script_urls' );
 			return;
 		}
-		echo '<input type="url" class="large-text" name="sm_gs_script_url" value="' . esc_attr( self::validate_script_url( get_option( 'sm_gs_script_url', '' ) ) ) . '" placeholder="https://script.google.com/macros/s/DEPLOYMENT_ID/exec">';
+		echo '<input type="url" class="large-text" name="sheetmora_gs_script_url" value="' . esc_attr( self::validate_script_url( get_option( 'sheetmora_gs_script_url', '' ) ) ) . '" placeholder="https://script.google.com/macros/s/DEPLOYMENT_ID/exec">';
 		echo '<p class="description">' . esc_html__( 'Paste the /exec URL from your Google Apps Script web app deployment.', 'sheetmora' ) . '</p>';
 	}
 
 	/** Generate only the saved schema; WordPress verifies both nonce and administrator capability. */
-	public function sm_generate_google_script_ajax() {
+	public function sheetmora_generate_google_script_ajax() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Administrator permission is required.', 'sheetmora' ) ), 403 );
 		}
-		check_ajax_referer( 'sm_generate_script_nonce', 'nonce' );
-		$fields    = $this->sanitize_fields( get_option( 'sm_gs_selected_fields', array_keys( $this->get_fields() ) ) );
-		$generator = new SM_Script_Generator( $this->get_fields() );
+		check_ajax_referer( 'sheetmora_generate_script_nonce', 'nonce' );
+		$fields    = $this->sanitize_fields( get_option( 'sheetmora_gs_selected_fields', array_keys( $this->get_fields() ) ) );
+		$generator = new Sheetmora_Script_Generator( $this->get_fields() );
 		nocache_headers();
 		wp_send_json_success( array( 'script' => $generator->generate_script( $fields ) ) );
 	}
 
 	/** Render settings and an informational add-on card separate from working controls. */
-	public function sm_settings_page() {
+	public function sheetmora_settings_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$selected_fields = $this->sanitize_fields( get_option( 'sm_gs_selected_fields', array_keys( $this->get_fields() ) ) );
-		$statuses        = $this->sanitize_statuses( get_option( 'sm_gs_order_statuses', array( 'processing', 'completed' ) ) );
-		$extended        = has_action( 'sm_render_configuration' );
+		$selected_fields = $this->sanitize_fields( get_option( 'sheetmora_gs_selected_fields', array_keys( $this->get_fields() ) ) );
+		$statuses        = $this->sanitize_statuses( get_option( 'sheetmora_gs_order_statuses', array( 'processing', 'completed' ) ) );
+		$extended        = has_action( 'sheetmora_render_configuration' );
 		$overview        = apply_filters(
-			'sm_admin_overview',
+			'sheetmora_admin_overview',
 			array(
 				array(
 					'value'  => count( $selected_fields ),
@@ -876,6 +876,6 @@ class SM_To_Google_Sheets {
 			)
 		);
 		$delivery        = $this->delivery_stats();
-		require SM_PATH . 'includes/views/sm-settings-page.php';
+		require SHEETMORA_PATH . 'includes/views/sm-settings-page.php';
 	}
 }

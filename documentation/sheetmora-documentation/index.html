@@ -196,7 +196,7 @@ header(&#39;X-Content-Type-Options: nosniff&#39;);
 header(&quot;Content-Security-Policy: default-src &#39;none&#39;; frame-ancestors &#39;none&#39;&quot;);
 
 try {
-    if (($_SERVER[&#39;HTTPS&#39;] ?? &#39;&#39;) !== &#39;on&#39; &amp;&amp; getenv(&#39;SM_TRUST_HTTPS_PROXY&#39;) !== &#39;1&#39;) {
+    if (($_SERVER[&#39;HTTPS&#39;] ?? &#39;&#39;) !== &#39;on&#39; &amp;&amp; getenv(&#39;SHEETMORA_TRUST_HTTPS_PROXY&#39;) !== &#39;1&#39;) {
         throw new \SMConnect\ServiceError(&#39;https_required&#39;, 400);
     }
     $input = [];
@@ -283,19 +283,19 @@ final class Service
 
     public static function fromEnvironment(): self
     {
-        $directory = realpath((string)getenv(&#39;SM_STORAGE_DIR&#39;));
+        $directory = realpath((string)getenv(&#39;SHEETMORA_STORAGE_DIR&#39;));
         $documentRoot = realpath($_SERVER[&#39;DOCUMENT_ROOT&#39;] ?? __DIR__ . &#39;/..&#39;);
         if (!$directory || !is_dir($directory) || !is_writable($directory) || ($documentRoot &amp;&amp; strncmp($directory . DIRECTORY_SEPARATOR, $documentRoot . DIRECTORY_SEPARATOR, strlen($documentRoot) + 1) === 0)) {
             throw new ServiceError(&#39;private_storage_required&#39;, 500);
         }
-        $key = base64_decode((string)getenv(&#39;SM_STORAGE_KEY&#39;), true);
+        $key = base64_decode((string)getenv(&#39;SHEETMORA_STORAGE_KEY&#39;), true);
         if (!is_string($key)) {
             throw new ServiceError(&#39;invalid_storage_key&#39;, 500);
         }
         return new self(new \PDO(&#39;sqlite:&#39; . $directory . &#39;/connections.sqlite&#39;), $key, [
-            &#39;url&#39; =&gt; (string)getenv(&#39;SM_SERVICE_URL&#39;),
-            &#39;client_id&#39; =&gt; (string)getenv(&#39;SM_GOOGLE_CLIENT_ID&#39;),
-            &#39;client_secret&#39; =&gt; (string)getenv(&#39;SM_GOOGLE_CLIENT_SECRET&#39;),
+            &#39;url&#39; =&gt; (string)getenv(&#39;SHEETMORA_SERVICE_URL&#39;),
+            &#39;client_id&#39; =&gt; (string)getenv(&#39;SHEETMORA_GOOGLE_CLIENT_ID&#39;),
+            &#39;client_secret&#39; =&gt; (string)getenv(&#39;SHEETMORA_GOOGLE_CLIENT_SECRET&#39;),
         ]);
     }
 
@@ -509,15 +509,15 @@ Requirements: PHP 8.0+, OpenSSL, cURL, PDO SQLite, HTTPS, and a writable private
 
 Set these environment variables on the server; never put actual secrets into the plugin:
 
-- `SM_SERVICE_URL=https://connect-sheetmora.wpmethods.com/index.php` (no query string).
-- `SM_GOOGLE_CLIENT_ID` and `SM_GOOGLE_CLIENT_SECRET` from a Google OAuth **Web application** client.
-- `SM_STORAGE_DIR=/private/path/google-connect` (create it before starting).
-- `SM_STORAGE_KEY`: base64 encoding of 32 random bytes. Generate with `php -r &#39;echo base64_encode(random_bytes(32));&#39;`. Preserve this key securely; changing it invalidates saved connections.
-- If TLS terminates at a trusted reverse proxy, set `SM_TRUST_HTTPS_PROXY=1` **only when the backend cannot be reached directly and the proxy enforces HTTPS**. The service deliberately does not trust arbitrary forwarded headers.
+- `SHEETMORA_SERVICE_URL=https://connect-sheetmora.wpmethods.com/index.php` (no query string).
+- `SHEETMORA_GOOGLE_CLIENT_ID` and `SHEETMORA_GOOGLE_CLIENT_SECRET` from a Google OAuth **Web application** client.
+- `SHEETMORA_STORAGE_DIR=/private/path/google-connect` (create it before starting).
+- `SHEETMORA_STORAGE_KEY`: base64 encoding of 32 random bytes. Generate with `php -r &#39;echo base64_encode(random_bytes(32));&#39;`. Preserve this key securely; changing it invalidates saved connections.
+- If TLS terminates at a trusted reverse proxy, set `SHEETMORA_TRUST_HTTPS_PROXY=1` **only when the backend cannot be reached directly and the proxy enforces HTTPS**. The service deliberately does not trust arbitrary forwarded headers.
 
 In Google Cloud, enable Google Sheets API and Google Drive API, configure branding/consent, and register exactly `https://connect-sheetmora.wpmethods.com/index.php?action=callback` as an authorized redirect URI. Request `openid`, `email`, and `https://www.googleapis.com/auth/drive.file`. Complete the applicable Google production/branding verification requirements and publish the app rather than leaving it in testing. Testing-mode grants can expire. Merchant stores must use HTTPS. Google authorization and token refresh do not call a license API. Pro feature entitlement and license management remain in the WordPress add-on.
 
-On merchant sites set `SM_GOOGLE_CONNECT_URL` in wp-config.php or enter the URL in the Pro connection panel&#39;s developer setup. The service URL is public; the Google Client Secret and storage key remain server-side.
+On merchant sites set `SHEETMORA_GOOGLE_CONNECT_URL` in wp-config.php or enter the URL in the Pro connection panel&#39;s developer setup. The service URL is public; the Google Client Secret and storage key remain server-side.
 
 Flow: merchant administrator POSTs Connect Google → plugin creates session state bound to that administrator → service validates the HTTPS callback, state and handoff challenge and records a ten-minute OAuth request → Google consent → a two-minute one-time ticket returns to the same store callback → plugin exchanges that ticket using its PKCE handoff verifier → service returns an opaque connection handle and an access token. Google refresh tokens remain encrypted on this server. The plugin encrypts its connection handle and access token using WordPress salts. Google authorization codes/tickets are single-use. No Google tokens are placed in browser redirect URLs.
 
@@ -533,7 +533,7 @@ Run the supplied standalone broker regression test before deployment. The includ
 The service accepts only the SheetMora encrypted record format. There is no previous-identity storage or credential fallback.
 
 
-Deployment package 1.0.0: replace index.php and src/class-sm-connection-service.php together when deploying this package. Keep the existing environment variables, SM_STORAGE_KEY and private SQLite storage when replacing a working deployment. This service does not grant WordPress Pro entitlement.
+Deployment package 1.0.0: replace index.php and src/class-sm-connection-service.php together when deploying this package. Keep the existing environment variables, SHEETMORA_STORAGE_KEY and private SQLite storage when replacing a working deployment. This service does not grant WordPress Pro entitlement.
 </code></pre></div>
           </div>
           <p class="sm-source-footnote">Complete source from service 1.0.0. Copy the PHP opening tag too. Store credentials in the server environment, then save the files as UTF-8 without a BOM.</p>
@@ -541,12 +541,12 @@ Deployment package 1.0.0: replace index.php and src/class-sm-connection-service.
 <!-- SM-SERVICE-SOURCE:END -->
         <h3>Configure and connect</h3>
         <ol class="sm-steps"><li><strong>Prepare your HTTPS subdomain</strong><p>Upload both PHP files using the layout above. Disable directory listings and public access to <code>src/</code>. Keep PHP <code>display_errors</code> off so warnings do not corrupt JSON responses. Apply request limits as described in <code>SM-README.md</code>.</p></li><li><strong>Create private storage</strong><p>Create <code>/srv/sheetmora-private</code>, or another private directory outside the document root. The PHP worker must be able to traverse its parent directories and write here. Allow that path in PHP's <code>open_basedir</code> if enabled. The service creates its SQLite database automatically.</p></li><li><strong>Set the server environment</strong><p>Use the values below in your PHP worker/server environment. Replace the example host and placeholders with your own values. These lines are environment variable examples, not PHP code; the service does not load a <code>.env</code> file automatically. Use the server-specific syntax and reload the affected PHP service after changing it.</p></li></ol>
-        <div class="sm-code-block"><div><span>Server environment — example values only</span><button type="button" class="sm-copy" data-copy="sm-service-env" hidden>Copy</button></div><pre><code id="sm-service-env">SM_SERVICE_URL=https://connect.example.com/index.php
-SM_GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
-SM_GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
-SM_STORAGE_DIR=/srv/sheetmora-private
-SM_STORAGE_KEY=YOUR_BASE64_ENCODED_32_BYTE_KEY</code></pre></div>
-        <p class="sm-small">Generate the storage key once in your server terminal, then save the resulting value as <code>SM_STORAGE_KEY</code>:</p>
+        <div class="sm-code-block"><div><span>Server environment — example values only</span><button type="button" class="sm-copy" data-copy="sm-service-env" hidden>Copy</button></div><pre><code id="sm-service-env">SHEETMORA_SERVICE_URL=https://connect.example.com/index.php
+SHEETMORA_GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
+SHEETMORA_GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
+SHEETMORA_STORAGE_DIR=/srv/sheetmora-private
+SHEETMORA_STORAGE_KEY=YOUR_BASE64_ENCODED_32_BYTE_KEY</code></pre></div>
+        <p class="sm-small">Generate the storage key once in your server terminal, then save the resulting value as <code>SHEETMORA_STORAGE_KEY</code>:</p>
         <div class="sm-code-block"><div><span>Generate a random storage key</span><button type="button" class="sm-copy" data-copy="sm-service-key-command" hidden>Copy</button></div><pre><code id="sm-service-key-command">php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'</code></pre></div>
         <p class="sm-small">Create a Google OAuth <b>Web application</b> client and enable Google Sheets API and Google Drive API using the links in <a href="#advanced-google">Your own Google app</a>. Use the hosted callback below for this service, rather than the WordPress callback. If the Google app is in testing, add your Google account as a test user.</p>
         <p>Register this service's callback in its Google OAuth Web application:</p>
@@ -561,7 +561,7 @@ SM_STORAGE_KEY=YOUR_BASE64_ENCODED_32_BYTE_KEY</code></pre></div>
         <details class="sm-faq" id="error-no-orders" data-searchable data-title="No orders appear in the spreadsheet" data-edition="All editions"><summary>No orders appear in the spreadsheet</summary><div><p>Check that the profile is enabled, has a ready destination, and matches the order's status and categories. Save its configuration, then move a test order into a selected status. Pro settings are independent from the Free configuration.</p><p>Review <b>WooCommerce → Status → Scheduled Actions</b> and Logs, using source <code>sm</code>. Background tasks must be able to run. Delivery makes at most three attempts per failed destination, then logs the failure. Old jobs are not a historical export.</p></div></details>
         <details class="sm-faq" id="error-https" data-searchable data-title="Connect with Google is disabled — HTTPS required" data-edition="Pro"><summary>Connect with Google is disabled</summary><div><p>Confirm both WordPress Address and Site Address use HTTPS and that the browser is on HTTPS. For a local store, enable and trust its SSL certificate first. PHP OpenSSL and a valid connection provider are also needed.</p></div></details>
         <details class="sm-faq" id="error-unexpected-response" data-searchable data-title="HTTP 200 unexpected_response or invalid_service_response" data-edition="Pro"><summary>HTTP 200 · unexpected_response</summary><div><p>A successful HTTP status can still contain an HTML page, a hosting warning or an unexpected JSON response. For a custom service, check its exact HTTPS <code>/index.php</code> endpoint. Check redirects, cache rules and firewall challenges affecting WordPress's request.</p><p>The OAuth start endpoint must return JSON containing an authorization URL. Ask the server administrator to inspect the response type and logs without publishing credentials, tokens or complete authorization URLs.</p></div></details>
-        <details class="sm-faq" id="error-storage" data-searchable data-title="private_storage_required — permissions and open_basedir" data-edition="Advanced"><summary>private_storage_required</summary><div><p>On a self-hosted service, check that SM_STORAGE_DIR resolves to an existing writable directory outside the document root. The PHP worker needs traversal permission on every parent directory. Its effective open_basedir must permit the storage path. Keep the existing key and database.</p></div></details>
+        <details class="sm-faq" id="error-storage" data-searchable data-title="private_storage_required — permissions and open_basedir" data-edition="Advanced"><summary>private_storage_required</summary><div><p>On a self-hosted service, check that SHEETMORA_STORAGE_DIR resolves to an existing writable directory outside the document root. The PHP worker needs traversal permission on every parent directory. Its effective open_basedir must permit the storage path. Keep the existing key and database.</p></div></details>
         <details class="sm-faq" id="error-405" data-searchable data-title="HTTP 405 invalid_action_or_method when opening the service URL" data-edition="Advanced"><summary>HTTP 405 · invalid_action_or_method</summary><div><p>Opening index.php without an OAuth action can produce this response normally. Initiate authorization with Connect with Google in WordPress. If a real start request gets this code, inspect method-changing redirects and endpoint rewrites.</p></div></details>
         <details class="sm-faq" id="error-callback" data-searchable data-title="invalid_callback, invalid_start_request and redirect_uri_mismatch" data-edition="Pro"><summary>invalid_callback / redirect_uri_mismatch</summary><div><p>Check HTTPS and the WordPress Address used by the store. In Google Cloud, the redirect URI must exactly match the actual callback: the WordPress callback for a direct app, or the service's callback for hosted OAuth. Check the scheme, path, query and trailing slash.</p></div></details>
         <details class="sm-faq" id="error-grant" data-searchable data-title="invalid_client, invalid_grant, invalid_connection or google_state_failed" data-edition="Pro"><summary>Client, grant or connection errors</summary><div><p>For invalid_client, verify that Client ID and Secret belong to the same OAuth Web application. For an expired or revoked grant, connect again. Keep the same WordPress login session while completing consent; OAuth state expires and is single-use. Changing WordPress salts also requires reconnection.</p></div></details>

@@ -2,14 +2,14 @@
 /**
  * Optional WP Methods products and community links for the settings sidebar.
  *
- * @package SM
+ * @package SheetMora
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$sm_products        = array(
+$sheetmora_products        = array(
 	array(
 		'name'        => 'Refmora',
 		'url'         => 'https://wpmethods.com/product/refmora-best-affiliate-plugin-for-woocommerce/',
@@ -51,7 +51,7 @@ $sm_products        = array(
 		'source'      => 'WPMethods.com',
 	),
 );
-$sm_community_links = array(
+$sheetmora_community_links = array(
 	array(
 		'url'   => 'https://buymeacoffee.com/ajharrashed',
 		'icon'  => 'coffee',
@@ -83,14 +83,14 @@ $sm_community_links = array(
 	<div class="sm-resources-body">
 		<p class="sm-resources-intro"><?php esc_html_e( 'Optional tools from WP Methods.', 'sheetmora' ); ?></p>
 		<ul class="sm-resource-products">
-			<?php foreach ( $sm_products as $sm_product ) : ?>
+			<?php foreach ( $sheetmora_products as $sheetmora_product ) : ?>
 				<li>
-					<a class="sm-resource-product" href="<?php echo esc_url( $sm_product['url'] ); ?>" target="_blank" rel="noopener noreferrer">
-						<img class="sm-resource-logo" src="<?php echo esc_url( SM_URL . 'assets/img/' . $sm_product['image'] ); ?>" width="40" height="40" alt="" loading="lazy" decoding="async">
+					<a class="sm-resource-product" href="<?php echo esc_url( $sheetmora_product['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+						<img class="sm-resource-logo" src="<?php echo esc_url( SHEETMORA_URL . 'assets/img/' . $sheetmora_product['image'] ); ?>" width="40" height="40" alt="" loading="lazy" decoding="async">
 						<span class="sm-resource-copy">
-							<strong><?php echo esc_html( $sm_product['name'] ); ?></strong>
-							<span class="sm-resource-description"><?php echo esc_html( $sm_product['description'] ); ?></span>
-							<span class="sm-resource-meta"><span class="sm-resource-type"><?php echo esc_html( $sm_product['type'] ); ?></span><span><?php echo esc_html( $sm_product['source'] ); ?></span></span>
+							<strong><?php echo esc_html( $sheetmora_product['name'] ); ?></strong>
+							<span class="sm-resource-description"><?php echo esc_html( $sheetmora_product['description'] ); ?></span>
+							<span class="sm-resource-meta"><span class="sm-resource-type"><?php echo esc_html( $sheetmora_product['type'] ); ?></span><span><?php echo esc_html( $sheetmora_product['source'] ); ?></span></span>
 						</span>
 						<span class="dashicons dashicons-external sm-resource-external" aria-hidden="true"></span>
 						<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'sheetmora' ); ?></span>
@@ -102,10 +102,10 @@ $sm_community_links = array(
 			<span class="sm-eyebrow"><?php esc_html_e( 'Made with care', 'sheetmora' ); ?></span>
 			<h2 id="sm-community-title"><?php esc_html_e( 'Support & Connect', 'sheetmora' ); ?></h2>
 			<p><?php esc_html_e( 'Enjoying SheetMora? Support the creator or explore more tutorials and tools.', 'sheetmora' ); ?></p>
-			<?php foreach ( $sm_community_links as $sm_community_link ) : ?>
-				<a class="sm-resource-community-link <?php echo esc_attr( $sm_community_link['class'] ); ?>" href="<?php echo esc_url( $sm_community_link['url'] ); ?>" target="_blank" rel="noopener noreferrer">
-					<span class="dashicons dashicons-<?php echo esc_attr( $sm_community_link['icon'] ); ?>" aria-hidden="true"></span>
-					<span><?php echo esc_html( $sm_community_link['label'] ); ?></span>
+			<?php foreach ( $sheetmora_community_links as $sheetmora_community_link ) : ?>
+				<a class="sm-resource-community-link <?php echo esc_attr( $sheetmora_community_link['class'] ); ?>" href="<?php echo esc_url( $sheetmora_community_link['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+					<span class="dashicons dashicons-<?php echo esc_attr( $sheetmora_community_link['icon'] ); ?>" aria-hidden="true"></span>
+					<span><?php echo esc_html( $sheetmora_community_link['label'] ); ?></span>
 					<span class="dashicons dashicons-external sm-resource-external" aria-hidden="true"></span>
 					<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'sheetmora' ); ?></span>
 				</a>

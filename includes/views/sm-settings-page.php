@@ -2,7 +2,7 @@
 /**
  * Integration settings and a clearly labeled, informational Pro preview.
  *
- * @package SM
+ * @package SheetMora
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -26,9 +26,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php settings_errors(); ?>
 
 	<?php
-	$sm_queue_url = admin_url( 'admin.php?page=wc-status&tab=action-scheduler&status=pending&s=sm_deliver_order' );
-	$sm_log_url   = admin_url( 'admin.php?page=wc-status&tab=logs&source=sm' );
-	$sm_cards     = array(
+	$sheetmora_queue_url = admin_url( 'admin.php?page=wc-status&tab=action-scheduler&status=pending&s=sheetmora_deliver_order' );
+	$sheetmora_log_url   = admin_url( 'admin.php?page=wc-status&tab=logs&source=sheetmora' );
+	$sheetmora_cards     = array(
 		array(
 			'tone'  => 'success',
 			'icon'  => 'yes-alt',
@@ -43,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			'value' => number_format_i18n( $delivery['waiting'] ),
 			'label' => __( 'Waiting', 'sheetmora' ),
 			'note'  => $delivery['waiting'] ? __( 'In the queue now', 'sheetmora' ) : __( 'Queue is clear', 'sheetmora' ),
-			'link'  => $delivery['waiting'] ? $sm_queue_url : '',
+			'link'  => $delivery['waiting'] ? $sheetmora_queue_url : '',
 		),
 		array(
 			'tone'  => 'failed',
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			'label' => __( 'Failed', 'sheetmora' ),
 			/* translators: %s: number of failed deliveries today. */
 			'note'  => sprintf( __( '%s today, after 3 attempts', 'sheetmora' ), number_format_i18n( $delivery['today_failed'] ) ),
-			'link'  => $delivery['failed'] ? $sm_log_url : '',
+			'link'  => $delivery['failed'] ? $sheetmora_log_url : '',
 		),
 		array(
 			'tone'  => 'info',
@@ -69,17 +69,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<h2 id="sm-delivery-title"><span class="dashicons dashicons-chart-bar" aria-hidden="true"></span><?php esc_html_e( 'Delivery status', 'sheetmora' ); ?></h2>
 		</div>
 		<div class="sm-delivery-grid">
-			<?php foreach ( $sm_cards as $sm_card ) : ?>
-			<div class="sm-delivery-card sm-tone-<?php echo esc_attr( $sm_card['tone'] ); ?>">
-				<span class="sm-delivery-icon dashicons dashicons-<?php echo esc_attr( $sm_card['icon'] ); ?>" aria-hidden="true"></span>
+			<?php foreach ( $sheetmora_cards as $sheetmora_card ) : ?>
+			<div class="sm-delivery-card sm-tone-<?php echo esc_attr( $sheetmora_card['tone'] ); ?>">
+				<span class="sm-delivery-icon dashicons dashicons-<?php echo esc_attr( $sheetmora_card['icon'] ); ?>" aria-hidden="true"></span>
 				<div>
-					<span class="sm-delivery-label"><?php echo esc_html( $sm_card['label'] ); ?></span>
-					<strong><?php echo esc_html( $sm_card['value'] ); ?></strong>
+					<span class="sm-delivery-label"><?php echo esc_html( $sheetmora_card['label'] ); ?></span>
+					<strong><?php echo esc_html( $sheetmora_card['value'] ); ?></strong>
 					<span class="sm-delivery-note">
-						<?php if ( ! empty( $sm_card['link'] ) ) : ?>
-						<a href="<?php echo esc_url( $sm_card['link'] ); ?>"><?php echo esc_html( $sm_card['note'] ); ?></a>
+						<?php if ( ! empty( $sheetmora_card['link'] ) ) : ?>
+						<a href="<?php echo esc_url( $sheetmora_card['link'] ); ?>"><?php echo esc_html( $sheetmora_card['note'] ); ?></a>
 						<?php else : ?>
-							<?php echo esc_html( $sm_card['note'] ); ?>
+							<?php echo esc_html( $sheetmora_card['note'] ); ?>
 						<?php endif; ?>
 					</span>
 				</div>
@@ -88,23 +88,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</div>
 	</section>
 
-	<?php if ( has_action( 'sm_navigation' ) ) : ?>
-		<?php do_action( 'sm_navigation' ); ?>
+	<?php if ( has_action( 'sheetmora_navigation' ) ) : ?>
+		<?php do_action( 'sheetmora_navigation' ); ?>
 	<?php else : ?>
 	<nav class="sm-workspace-nav" aria-label="<?php esc_attr_e( 'Integration navigation', 'sheetmora' ); ?>"><a href="#sm-configuration"><span class="dashicons dashicons-admin-settings" aria-hidden="true"></span><?php esc_html_e( 'Configuration', 'sheetmora' ); ?></a><a href="#sm-script-setup"><span class="dashicons dashicons-editor-code" aria-hidden="true"></span><?php esc_html_e( 'Script setup', 'sheetmora' ); ?></a><a href="#sm-pro-preview"><span class="dashicons dashicons-star-empty" aria-hidden="true"></span><?php esc_html_e( 'Explore Pro', 'sheetmora' ); ?></a></nav>
 	<?php endif; ?>
 
 	<div class="sm-overview" aria-label="<?php esc_attr_e( 'Configuration overview', 'sheetmora' ); ?>">
-		<?php foreach ( $overview as $sm_stat ) : ?>
-		<div class="sm-stat"><span class="sm-stat-icon dashicons dashicons-<?php echo esc_attr( $sm_stat['icon'] ); ?>" aria-hidden="true"></span><div><strong class="<?php echo ! empty( $sm_stat['metric'] ) ? esc_attr( 'sm-' . $sm_stat['metric'] . '-count' ) : ''; ?>"><?php echo esc_html( $sm_stat['value'] ); ?></strong><span><?php echo esc_html( $sm_stat['label'] ); ?></span></div></div>
+		<?php foreach ( $overview as $sheetmora_stat ) : ?>
+		<div class="sm-stat"><span class="sm-stat-icon dashicons dashicons-<?php echo esc_attr( $sheetmora_stat['icon'] ); ?>" aria-hidden="true"></span><div><strong class="<?php echo ! empty( $sheetmora_stat['metric'] ) ? esc_attr( 'sm-' . $sheetmora_stat['metric'] . '-count' ) : ''; ?>"><?php echo esc_html( $sheetmora_stat['value'] ); ?></strong><span><?php echo esc_html( $sheetmora_stat['label'] ); ?></span></div></div>
 		<?php endforeach; ?>
 	</div>
 
 	<div class="sm-layout">
 		<main class="sm-main">
-			<?php do_action( 'sm_connection_panel', $this ); ?>
-			<?php if ( has_action( 'sm_render_configuration' ) ) : ?>
-				<?php do_action( 'sm_render_configuration', $this ); ?>
+			<?php do_action( 'sheetmora_connection_panel', $this ); ?>
+			<?php if ( has_action( 'sheetmora_render_configuration' ) ) : ?>
+				<?php do_action( 'sheetmora_render_configuration', $this ); ?>
 			<?php else : ?>
 			<form action="options.php" method="post" class="sm-card sm-settings-card" id="sm-configuration">
 				<div class="sm-card-heading">
@@ -113,8 +113,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</div>
 				<div class="sm-settings-body">
 					<?php
-					settings_fields( 'sm_gs_settings' );
-					do_settings_sections( 'sm_gs_settings' );
+					settings_fields( 'sheetmora_gs_settings' );
+					do_settings_sections( 'sheetmora_gs_settings' );
 					?>
 				</div>
 				<div class="sm-save-bar">
@@ -124,7 +124,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</form>
 			<?php endif; ?>
 
-			<?php if ( apply_filters( 'sm_show_script_setup', true ) ) : ?>
+			<?php if ( apply_filters( 'sheetmora_show_script_setup', true ) ) : ?>
 			<section class="sm-card" id="sm-script-setup" aria-labelledby="sm-script-title">
 				<div class="sm-card-heading"><div><span class="sm-eyebrow"><?php esc_html_e( 'Connect your spreadsheet', 'sheetmora' ); ?></span><h2 id="sm-script-title"><?php esc_html_e( 'Generate Google Apps Script', 'sheetmora' ); ?></h2><p><?php esc_html_e( 'Your saved fields, ready for Google Sheets.', 'sheetmora' ); ?></p></div><span class="sm-section-icon dashicons dashicons-editor-code" aria-hidden="true"></span></div>
 				<div class="sm-card-body">
@@ -144,8 +144,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<aside class="sm-sidebar" aria-label="<?php esc_attr_e( 'Setup and add-on information', 'sheetmora' ); ?>">
 			<section class="sm-card sm-guide" id="sm-setup" aria-labelledby="sm-guide-title">
-				<?php if ( has_action( 'sm_render_setup_guide' ) ) : ?>
-					<?php do_action( 'sm_render_setup_guide' ); ?>
+				<?php if ( has_action( 'sheetmora_render_setup_guide' ) ) : ?>
+					<?php do_action( 'sheetmora_render_setup_guide' ); ?>
 				<?php else : ?>
 				<div class="sm-sidebar-heading"><span class="sm-eyebrow"><?php esc_html_e( 'A few simple steps', 'sheetmora' ); ?></span><h2 id="sm-guide-title"><?php esc_html_e( 'From store to spreadsheet', 'sheetmora' ); ?></h2></div>
 				<ol class="sm-steps">
@@ -156,7 +156,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<?php endif; ?>
 			</section>
 
-			<?php require SM_PATH . 'includes/views/sm-admin-resources.php'; ?>
+			<?php require SHEETMORA_PATH . 'includes/views/sm-admin-resources.php'; ?>
 
 			<?php if ( ! $extended ) : ?>
 			<section class="sm-card sm-pro-preview" id="sm-pro-preview" aria-labelledby="sm-pro-title">

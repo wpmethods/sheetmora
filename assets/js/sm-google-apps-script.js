@@ -19,8 +19,8 @@ function safeCell(value) {
 }
 
 function writeOrder(sheet, data) {
-	const keys = Object.keys(SM_CONFIG.fields);
-	const headers = keys.map(key => SM_CONFIG.fields[key]).concat(['Last Updated']);
+	const keys = Object.keys(SHEETMORA_CONFIG.fields);
+	const headers = keys.map(key => SHEETMORA_CONFIG.fields[key]).concat(['Last Updated']);
 	if (sheet.getLastRow() === 0) {
 		sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
 		sheet.setFrozenRows(1);
@@ -46,7 +46,7 @@ function doPost(e) {
 	let lock;
 	try {
 		const request = JSON.parse(e && e.postData ? e.postData.contents : '{}');
-		if (!SM_CONFIG.secret || request.token !== SM_CONFIG.secret) {
+		if (!SHEETMORA_CONFIG.secret || request.token !== SHEETMORA_CONFIG.secret) {
 			return jsonResponse({ status: 'error', code: 'unauthorized' });
 		}
 		const data = request.data;
