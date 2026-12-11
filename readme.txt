@@ -2,7 +2,7 @@
 Contributors: wpmethods, ajharrashed
 Tags: woocommerce, google sheets, orders, integration
 Requires at least: 5.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
 Stable tag: 1.0.0
@@ -64,7 +64,7 @@ No. Configure SheetMora, activate your Pro license if applicable, reconnect Goog
 Save your settings, generate the script again and deploy a new version. A different column schema requires a matching tab or a new spreadsheet. The receiver refuses mismatched headers to protect existing data.
 
 = Why has an order not arrived? =
-Confirm the order status and category filters match, the web app is deployed with the documented access, and the current script version and headers match saved settings. Check WooCommerce > Status > Scheduled Actions and Logs (source sm). WP-Cron must run if Action Scheduler is unavailable. Pending jobs recheck current settings and do not send orders that no longer match.
+Confirm the order status and category filters match, the web app is deployed with the documented access, and the current script version and headers match saved settings. Check WooCommerce > Status > Scheduled Actions and Logs (source sheetmora). WP-Cron must run if Action Scheduler is unavailable. Pending jobs recheck current settings and do not send orders that no longer match.
 
 == Changelog ==
 

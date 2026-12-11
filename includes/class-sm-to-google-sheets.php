@@ -33,12 +33,12 @@ class Sheetmora_To_Google_Sheets {
 		add_action( 'admin_menu', array( $this, 'sheetmora_add_admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'sheetmora_settings_init' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'sheetmora_admin_scripts' ) );
-		add_action( 'wp_ajax_sm_generate_google_script', array( $this, 'sheetmora_generate_google_script_ajax' ) );
+		add_action( 'wp_ajax_sheetmora_generate_google_script', array( $this, 'sheetmora_generate_google_script_ajax' ) );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'sheetmora_send_order_to_sheets' ), 10, 4 );
 		add_action( 'sheetmora_deliver_order', array( $this, 'deliver_order' ), 10, 4 );
 		add_action( 'shutdown', array( $this, 'kick_queue' ), 20 );
-		add_action( 'wp_ajax_sm_run_queue', array( $this, 'run_queue' ) );
-		add_action( 'wp_ajax_nopriv_sm_run_queue', array( $this, 'run_queue' ) );
+		add_action( 'wp_ajax_sheetmora_run_queue', array( $this, 'run_queue' ) );
+		add_action( 'wp_ajax_nopriv_sheetmora_run_queue', array( $this, 'run_queue' ) );
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
 		do_action( 'sheetmora_integration_ready', $this );
 	}
@@ -419,6 +419,7 @@ class Sheetmora_To_Google_Sheets {
 			array(
 				'timeout'   => 0.01,
 				'blocking'  => false,
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core loopback filter.
 				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
 				'body'      => array(
 					'action' => 'sheetmora_run_queue',
@@ -440,6 +441,7 @@ class Sheetmora_To_Google_Sheets {
 		}
 		ignore_user_abort( true );
 		if ( class_exists( 'ActionScheduler' ) && ! \ActionScheduler::runner()->has_maximum_concurrent_batches() ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Action Scheduler's queue hook.
 			do_action( 'action_scheduler_run_queue', 'SheetMora' );
 		}
 		wp_die( '', '', array( 'response' => 200 ) );
