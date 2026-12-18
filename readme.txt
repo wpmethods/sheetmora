@@ -49,6 +49,14 @@ Readable JavaScript and CSS are included in assets/. No build process is require
 6. Save the deployed https://script.google.com/macros/s/DEPLOYMENT_ID/exec URL in the plugin settings.
 7. Move an order into a selected status and allow the background task to run.
 
+=== Screenshots ===
+1. Delivery status and configuration overview.
+2. Order rules and selected trigger statuses (advanced order rules shown).
+3. Google Apps Script setup (private script redacted).
+4. Example WooCommerce order data in Google Sheets (fictional customer data).
+5. Google account connection and destination workflow (advanced interface shown).
+6. Spreadsheet destination configuration (advanced interface shown).
+
 == Frequently Asked Questions ==
 
 = Is Single Sheet free? =
